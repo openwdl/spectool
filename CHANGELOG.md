@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Adds `--commit` to specify the spec repo commit to check out.
+
+### Changed
+
+- Existing spec checkouts (`--specification-dir`) will now be
+  tested against `--branch` and `--commit`.
+
 ## [0.1.11] - 2026-04-16
 
 ### Fixed
