@@ -215,8 +215,9 @@ fn normalize_path(s: &str) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use serde_json::json;
+
+    use super::*;
 
     #[test]
     fn test_identical_objects() {

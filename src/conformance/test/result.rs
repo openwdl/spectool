@@ -2,11 +2,14 @@
 
 use std::fmt;
 
+use serde::{Serialize, Serializer};
+
 use crate::conformance::Capability;
 use crate::conformance::test::ReturnCode;
 
 /// The result of running a conformance test.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", content = "reason")]
 pub enum TestResult {
     /// The test passed.
     Passed,
@@ -46,6 +49,15 @@ pub enum FailureReason {
     },
 }
 
+impl Serialize for FailureReason {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(&self.to_string())
+    }
+}
+
 /// The reason a test was skipped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SkipReason {
@@ -53,6 +65,15 @@ pub enum SkipReason {
     Ignored,
     /// The test requires capabilities that were not provided.
     MissingCapabilities(Vec<Capability>),
+}
+
+impl Serialize for SkipReason {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(&self.to_string())
+    }
 }
 
 impl TestResult {
@@ -114,5 +135,30 @@ impl fmt::Display for SkipReason {
                 write!(f, "missing required capabilities: {}", caps_str)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn result_json_format() {
+        assert_eq!(
+            serde_json::to_value(TestResult::Passed).unwrap(),
+            json!({ "status": "Passed" })
+        );
+
+        assert_eq!(
+            serde_json::to_value(TestResult::Failed(FailureReason::NoOutput)).unwrap(),
+            json!({ "status": "Failed", "reason": FailureReason::NoOutput.to_string() })
+        );
+
+        assert_eq!(
+            serde_json::to_value(TestResult::Skipped(SkipReason::Ignored)).unwrap(),
+            json!({ "status": "Skipped", "reason": SkipReason::Ignored.to_string() })
+        );
     }
 }

@@ -1,5 +1,6 @@
 //! A subcommand to run the conformance tests.
 
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -12,7 +13,7 @@ use std::time::Duration;
 use anyhow::Context as _;
 use anyhow::Result;
 use anyhow::bail;
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use statrs::statistics::Data;
 use statrs::statistics::OrderStatistics;
 use statrs::statistics::Statistics;
@@ -89,11 +90,21 @@ impl TestTimings {
     }
 }
 
+/// The output format of the `test` command.
+#[derive(Copy, Clone, Debug, Default, ValueEnum)]
+pub enum OutputFormat {
+    /// A Shields.io badge JSON.
+    #[default]
+    Badge,
+    /// A JSON object containing test filenames and statuses.
+    Full,
+}
+
 /// Performs conformance tests on the WDL specification.
 #[derive(Parser, Debug)]
 pub struct Args {
     /// The branch to check out.
-    #[arg(short, long, default_value = "wdl-1.2")]
+    #[arg(short, long, default_value = "wdl-1.4")]
     branch: String,
 
     /// The git repository URL to clone.
@@ -184,11 +195,17 @@ pub struct Args {
     #[arg(long, value_name = "VERSION")]
     inject_wdl_version: Option<String>,
 
+    /// The test results output format.
+    #[arg(long, value_enum, default_value_t = OutputFormat::default())]
+    format: OutputFormat,
+
     /// Label for JSON badge output to stdout.
     ///
     /// The badge is output in Shields.io endpoint format with test results.
     /// For example, `--label "Cromwell WDL 1.2"` outputs:
     /// `{"schemaVersion": 1, "label": "Sprocket WDL 1.2", "message": "157/169 passed", "color": "yellow"}`
+    ///
+    /// NOTE: This only applies to `--format=badge`.
     #[arg(long, default_value = "Spectool")]
     label: String,
 
@@ -309,7 +326,9 @@ pub fn main(mut args: Args) -> Result<()> {
     }
 
     drop(tx);
-    let results: Vec<_> = rx.into_iter().collect();
+
+    // Duplicate filenames aren't allowed anyway
+    let results: HashMap<_, _> = rx.into_iter().collect();
     let wall_time_elapsed = wall_time_start.elapsed();
 
     let (
@@ -405,11 +424,21 @@ pub fn main(mut args: Args) -> Result<()> {
     // Output JSON to stdout //
     //=======================//
 
-    let badge_passed = results.iter().filter(|(_, r)| r.is_passed()).count();
-    let badge_failed = results.iter().filter(|(_, r)| r.is_failed()).count();
-    let badge_total = badge_passed + badge_failed;
+    match args.format {
+        OutputFormat::Badge => {
+            let badge_passed = results.iter().filter(|(_, r)| r.is_passed()).count();
+            let badge_failed = results.iter().filter(|(_, r)| r.is_failed()).count();
+            let badge_total = badge_passed + badge_failed;
 
-    Badge::from_results(&args.label, badge_passed, badge_total).output();
+            Badge::from_results(&args.label, badge_passed, badge_total).output();
+        }
+        OutputFormat::Full => {
+            let map: BTreeMap<_, _> = results.into_iter().collect();
+            let output =
+                serde_json::to_string_pretty(&map).context("failed to serialize test results")?;
+            println!("{output}");
+        }
+    }
 
     if args.strict && failed > 0 {
         bail!("{failed} test(s) failed");
