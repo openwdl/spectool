@@ -12,10 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Adds `--format` with the options: `badge` (default) and `full`.
   The new `full` output is in the format: `{ "filename1": { status: "Passed"|"Failed"|"Skipped", reason?: "..." }, "filename2": ... }`,
   where `reason` is only available for the `Failed`/`Skipped` statuses.
+- Adds `--commit` to specify the spec repo commit to check out.
 
 ### Changed
 
 - The default spec version was bumped to `1.4`
+- Existing spec checkouts (`--specification-dir`) will now be
+  tested against `--branch` and `--commit`.
+- An empty `--specification-dir` is now cloned into, like one that
+  does not exist yet.
 
 ## [0.1.11] - 2026-04-16
 

@@ -105,9 +105,21 @@ pub enum OutputFormat {
 /// Performs conformance tests on the WDL specification.
 #[derive(Parser, Debug)]
 pub struct Args {
-    /// The branch to check out.
-    #[arg(short, long, default_value = "wdl-1.4")]
-    branch: String,
+    /// The branch to check out (a new clone defaults to `wdl-1.4`).
+    ///
+    /// When combined with an existing `--specification-dir`, this will treat the directory as a local git
+    /// repository and assume the branch exists within it. Either omit the `--specification-dir` or
+    /// provide an empty directory to perform a remote fetch.
+    #[arg(short, long)]
+    branch: Option<String>,
+
+    /// The commit to check out.
+    ///
+    /// When combined with an existing `--specification-dir`, this will treat the directory as a local git
+    /// repository and assume the commit exists within it. Either omit the `--specification-dir` or
+    /// provide an empty directory to perform a remote fetch.
+    #[arg(long, conflicts_with = "branch")]
+    commit: Option<String>,
 
     /// The git repository URL to clone.
     #[arg(long, default_value = "https://github.com/openwdl/wdl.git")]
@@ -249,7 +261,8 @@ pub fn main(mut args: Args) -> Result<()> {
     //=======================================//
 
     let (_, path) = Repository::builder()
-        .branch(args.branch.clone())
+        .maybe_branch(args.branch.clone())
+        .maybe_commit(args.commit.clone())
         .url(args.repository_url.clone())
         .maybe_local_dir(args.specification_dir.clone())
         .build()
