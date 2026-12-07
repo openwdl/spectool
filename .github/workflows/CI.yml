@@ -27,7 +27,7 @@ jobs:
       - name: Install `cargo-sort`
         run: cargo install cargo-sort
       - name: Check for sorted `Cargo.toml`
-        run: cargo --locked sort -w --check
+        run: cargo --locked sort --check
 
   lint:
     runs-on: ${{ matrix.os }}
